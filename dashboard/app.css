@@ -150,6 +150,24 @@ tbody tr[data-selected="true"] { background: #1a3a2c; }
 .cost { color: var(--muted); font-size: 12px; font-family: var(--font-num); }
 .why { color: var(--muted); margin-top: var(--step-3); }
 
+.mini { min-height: 26px; padding: 0 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface-2); color: var(--muted); font-size: 12px; margin-left: 6px; white-space: nowrap; }
+.mini[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #06121f; font-weight: 600; }
+.pins { margin: 0 0 var(--step-3); padding: var(--step-3) var(--step-4); display: flex; flex-wrap: wrap; align-items: center; gap: var(--step-2); }
+.pin { display: inline-flex; align-items: center; border: 1px solid var(--border); border-radius: 6px; background: var(--surface-2); overflow: hidden; }
+.pin button { border: 0; background: none; color: var(--ink); padding: 4px 8px; font-size: 12px; }
+.pin-x { color: var(--muted); }
+.compare { margin: 0 0 var(--step-4); padding: var(--step-4) var(--step-5); }
+.compare-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--step-2); }
+.compare th button { border: 0; background: none; color: var(--ink); font: inherit; text-align: left; padding: 0; }
+.compare th button:hover { color: var(--accent); }
+.sandbox { margin-top: var(--step-4); padding-top: var(--step-4); border-top: 1px solid var(--border); display: grid; gap: var(--step-2); }
+.sandbox-fields { display: flex; flex-wrap: wrap; gap: var(--step-3); }
+.sandbox-fields label { display: grid; gap: var(--step-1); color: var(--muted); font-size: 12px; }
+.sandbox-fields input { min-height: 36px; padding: 0 var(--step-3); border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--surface); min-width: 180px; color: var(--ink); }
+.sandbox-out { display: flex; justify-content: space-between; align-items: baseline; gap: var(--step-3); }
+.sandbox-out span { color: var(--muted); font-size: 12px; }
+.sandbox-out b { font-size: 20px; color: var(--accent); }
+
 @media (max-width: 900px) {
   .shell { padding: var(--step-4); }
   .lede { grid-template-columns: 1fr; gap: var(--step-4); }

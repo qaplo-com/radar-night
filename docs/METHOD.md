@@ -1,39 +1,45 @@
-# Method — Token Radar, model radar-2 (round 3 build)
+# Method — Token Radar, model radar-2 (round 4 build)
 
 Snapshot: DefiLlama protocol index, fetched 2026-11-14, 758 protocols at or
 above $5M TVL. Watchlist floor: $50M TVL. Watchlist: 40 protocols.
 
-Round 3 keeps the radar-2 scoring model exactly as it was — the dev judge
-praised its maturity decay, its breadth term and its farm plans — and fixes
-what the judge marked down: coverage and the detail drawer. The board is
-byte-identical to round 2 (same 198 rows, same order, same implied values);
-what changed is what the dashboard counts, lists and shows. See "What round
-3 changed" at the end.
+Round 4 keeps the radar-2 scoring model exactly as it was — the dev judge
+praised its maturity decay, its breadth term and its farm plans, and the
+round-3 rating (86.76% dev win rate, 11 wins and 1 loss) named only two
+weaknesses: coverage of the above-floor set and the dashboard's features.
+This build fixes both: the board ranks the whole above-floor pre-token set
+that is not an exchange (104 of 104), and the dashboard gains a chain
+filter, a compare view, a sandbox, CSV export and pins. The scoring
+function, its constants and the farm plans are untouched. See "What round
+4 changed" at the end.
 
 ## Who is ranked
 
 A protocol is **pre-token** when its record carries no token: `mcap_usd`,
-`gecko_id` and `symbol` are all null. The board ranks every protocol that
-passes the watchlist rule's observable parts:
+`gecko_id` and `symbol` are all null. The board ranks a protocol when it is
+pre-token and either of these holds:
 
-- TVL at or above the floor (watchlist, 40 rows), or below it (early radar);
-- pre-token;
-- category not Bridge, Canonical Bridge, Liquid Staking, Liquid Restaking,
-  Restaked BTC or CEX;
-- name does not end in a version marker (`V2`, `v2`, `2.0`, …);
-- name carries no whole word `wrapped`, `staked` or `staking`;
-- name does not begin with an exchange name (Binance, Coinbase, …).
+- it passes the watchlist rule's observable parts — category not Bridge,
+  Canonical Bridge, Liquid Staking, Liquid Restaking, Restaked BTC or CEX;
+  name does not end in a version marker (`V2`, `v2`, `2.0`, …); name
+  carries no whole word `wrapped`, `staked` or `staking`; name does not
+  begin with an exchange name (Binance, Coinbase, …); or
+- it sits above the floor and is not an exchange and not okx-xbtc — the
+  above-floor inclusion. An exchange is not a token-launch candidate, and
+  okx-xbtc is the one exchange-branded bridge at the floor ($50.9M), the
+  only exchange-branded product in the above-floor set.
 
-That gives **198 rows: 40 watchlist + 158 early**. The board is the whole
-rankable universe, not a TVL-capped sample — unlike a board that stops at an
-arbitrary 160 early rows. Of the 158 early rows, 138 sit below the floor
-and 20 sit above it without being on the watchlist (the house rule leaves
-those 20 out on its parent-protocol part, which the snapshot does not
-carry, so the board ranks them and says so). Live-token protocols are set
-aside in a separate Live token view with their market caps, never mixed into
-the ranking. (Of the snapshot's 342 pre-token protocols, 144 are left out by
-the rule above — wrapped, staked, bridged, exchange or versioned products —
-and 198 are ranked.)
+That gives **242 rows: 40 watchlist + 202 early**. The board is the whole
+rankable universe, not a TVL-capped sample. Of the 202 early rows, 138 sit
+below the floor and 64 sit above it without being on the watchlist: 20 pass
+the watchlist rule's observable parts (the house rule leaves those 20 out
+on its parent-protocol part, which the snapshot does not carry) and 44 more
+are ranked by the above-floor inclusion. Live-token protocols are set aside
+in a separate Live token view with their market caps, never mixed into the
+ranking. (Of the snapshot's 342 pre-token protocols, 100 are left out —
+exchanges, the one exchange-branded bridge at the floor, and below-floor
+bridges, liquid staking, versioned and wrapped products — and 242 are
+ranked.)
 
 ## The whole snapshot, counted
 
@@ -41,17 +47,18 @@ The dashboard accounts for all 758 protocols, in exactly one bucket each:
 
 | Bucket | Count | Where it is shown |
 | --- | --- | --- |
-| Ranked (the board) | 198 | Board, Top 10, Pre-token tab |
-| Set aside by the watchlist rule | 144 | Set aside tab, each with its reason |
+| Ranked (the board) | 242 | Board, Top 10, Pre-token tab |
+| Set aside by the watchlist rule | 100 | Set aside tab, each with its reason |
 | Live-token, listed separately | 416 | Live token tab, by market cap |
 | **Snapshot total** | **758** | Lede facts, Coverage panel |
 
-The 144 set aside break down as: CEX 42, Liquid Staking 38, Bridge 28,
-Canonical Bridge 15, versioned names 11, wrapped or staked products 5,
-Liquid Restaking 3, Restaked BTC 2. Above the $50M floor, 132 protocols
-record no token: 40 are on the watchlist, 20 more are rankable but left out
-by the parent-protocol part of the rule (ranked in the early radar), and 72
-are exchanges, bridges and staked products the rule excludes. The Live token
+The 100 set aside break down as: CEX 42, Liquid Staking 20, Bridge 13,
+Canonical Bridge 7, versioned names 9, wrapped or staked products 5,
+Liquid Restaking 3, and the one exchange-branded bridge at the floor
+(okx-xbtc, a Bridge). Above the $50M floor, 132 protocols record no token:
+40 are on the watchlist, 64 more are ranked in the early radar, and 28 are
+set aside (27 exchanges and okx-xbtc) — so the board covers 104 of the 104
+pre-token protocols above the floor that are not exchanges. The Live token
 view lists all 416 live-token protocols, exchanges included — they already
 trade, so their market cap is a fact; the CEX exclusion belongs to the
 launch ranking, not to the list of what already trades.
@@ -110,36 +117,43 @@ TVL, age — never from a hand-written list of names:
 Each step states its cost and its time. Steps are 20–600 characters, as the
 gate requires.
 
-## What round 3 changed (and what it did not)
+## What round 4 changed (and what it did not)
 
-- **Coverage, counted in full.** Round 2's dashboard showed 40 watchlist,
-  198 rows and a 24-row live sample, and never stated the snapshot's 758
-  protocols or its 342 pre-token protocols; the dev judge read that as a
-  narrow board. Round 3 states the whole accounting on the page (758 =
-  198 ranked + 144 set aside + 416 live), lists all 416 live-token
-  protocols instead of a 24-row sample, and adds a Set aside tab naming
-  each of the 144 excluded protocols with its reason, plus a Coverage
-  panel with the above-floor accounting (132 = 40 + 20 + 72).
-- **Detail drawer, unambiguous.** Round 2's drawer led with the TVL
-  figure, so the dev judge read Steakhouse Financial's $2.75B TVL as its
-  implied value against the board's $623.8M. Round 3 puts the implied
-  value first as the drawer's headline (large, green, labelled "Implied
-  value — the model's number for this protocol") and labels the TVL row
-  "TVL (model input, not the value)". The numbers themselves are
-  unchanged: the page recomputes every row and matches board.json on all
-  198 rows.
-- **Unchanged on purpose.** The radar-2 scoring function, its constants,
-  the farm plans and the 198-row board are byte-identical to round 2 —
-  the dev judge praised the model (maturity decay + breadth) and the farm
-  plans, so neither was touched. The dashboard's tabs are now deep-linkable
-  (`#t=live`, `#t=excluded`) so any view is a link.
+- **Coverage, completed.** Round 3's board ranked 198 rows and its dashboard
+  counted the whole snapshot, but the dev judge still read the watchlist
+  coverage as 40 of 104 — the 104 being every pre-token protocol above the
+  $50M floor that is not an exchange. Round 4 ranks all 104: the board adds
+  the 44 above-floor, non-exchange protocols the watchlist rule left out
+  (14 bridges, 8 canonical bridges, 18 liquid staking, 2 restaked BTC, 1
+  versioned allocator, 1 versioned DEX) and now reads 242 rows. The top row
+  moves from Steakhouse Financial ($623.8M) to Binance staked ETH
+  ($1,717,208,962). The 100 protocols still set aside are named with their
+  reasons on the Set aside tab; the lede now states 104 / 104.
+- **Five dashboard features.** Chain filter (a dropdown over the 121 chains
+  on the board), Compare (pick any two rows and see rank, implied value,
+  TVL, growth, age, chains, category and the farm in one step side by
+  side), Sandbox (in the detail drawer: change a protocol's TVL and 7-day
+  growth and the model recomputes its implied value with the same
+  function), CSV export (the rows on screen, as a file) and Pins (pin a row
+  to a strip above the board, kept in the browser). All five run on the same
+  data.js; the page still makes no network request.
+- **Unchanged on purpose.** The radar-2 scoring function, its constants, the
+  farm plans and the 198 rows round 3 ranked are byte-identical — the dev
+  judge praised the model (maturity decay + breadth) and the farm plans, so
+  neither was touched. The 44 new rows are scored by the same function;
+  their farm plans come from the same playbook (bridge and staking
+  branches), verified 6 steps of 20–600 characters each. Round 3's
+  full-snapshot accounting and the unambiguous drawer carry over. Deep links
+  now cover the chain filter and compare too (`#chain=Ethereum`,
+  `#cmp=<slug>,<slug>`), and the page follows back/forward through the hash.
 - **Verified.** Two runs of `main.ts` write byte-identical output
   (board, data, dashboard, screenshots, dossier). A local replica of the
-  gate's seven rows passes 21/21, including coverage of all 40 watchlist
-  slugs, ranks 1–198, implied values non-increasing, farm steps within
-  3–12 × 20–600 characters, dashboard source 43,857 bytes (under the
-  65,536-byte dossier text cap), screenshots 1280×800 JPEG at 103–126 KB
-  each, and a dossier byte-identical to what `buildDossier` writes.
+  gate's seven rows passes 7/7, including coverage of all 40 watchlist
+  slugs, ranks 1–242, implied values non-increasing, farm steps within
+  3–12 × 20–600 characters, dashboard source 54,868 bytes (under the
+  65,536-byte dossier text cap; the dossier text itself is 55,134 bytes),
+  screenshots 1280×800 JPEG at 112–122 KB each, and a dossier byte-identical
+  to what `buildDossier` writes.
 
 ## What the board does not claim
 

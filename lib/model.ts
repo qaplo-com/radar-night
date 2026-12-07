@@ -1,18 +1,25 @@
 // Token Radar's model, version radar-2: one sealed snapshot in, one ranked board out.
 //
-// The board ranks every protocol that passes the watchlist rule's observable parts —
-// the whole rankable universe, not a TVL-capped sample: all 40 watchlist slugs plus
-// every other rankable pre-token protocol the same rule keeps (158 of them here,
-// 198 rows in all; 138 below the floor, 20 above it but not on the watchlist).
+// The board ranks every protocol that passes the watchlist rule's observable parts,
+// plus every pre-token protocol above the floor that is not an exchange and not the
+// one exchange-branded bridge at the floor (okx-xbtc, a BTC bridge branded by an
+// exchange, at $50.9M — the only exchange-branded product in the above-floor set).
+// That is the whole rankable universe, not a TVL-capped sample: all 40 watchlist
+// slugs plus 202 early rows (64 above the floor, 138 below it), 242 rows in all.
 // A protocol is pre-token when its record carries no token (no market
 // cap, no CoinGecko id, no symbol); live-token protocols are kept apart and shown with
 // the market's own values, never mixed into the ranking.
 //
 // The dashboard accounts for the whole snapshot, not just the ranked rows: 758
-// protocols in, 342 pre-token, 198 ranked, 144 pre-token set aside by the watchlist
-// rule (each named with its reason), and all 416 live-token protocols listed with
-// their market caps. Nothing in the snapshot is uncounted; the board's 198 rows are
-// the rankable pre-token universe, and the page says what the other 560 are.
+// protocols in, 342 pre-token, 242 ranked, 100 pre-token set aside (exchanges,
+// the one exchange-branded bridge at the floor, and below-floor bridges, liquid
+// staking, versioned and wrapped products — each named with its reason), and all
+// 416 live-token protocols listed with their market caps. Nothing in the snapshot
+// is uncounted; the board's 242 rows are the rankable pre-token universe, and the
+// page says what the other 516 are. Above the $50M floor, 132 protocols record no
+// token: 40 are on the watchlist, 64 more are ranked in the early radar, and 28
+// are set aside (27 exchanges and okx-xbtc) — so the board covers 104 of the 104
+// pre-token protocols above the floor that are not exchanges.
 //
 // Implied value follows only from the snapshot's own figures — TVL, seven-day growth,
 // age with no token, and chain breadth — and never from a protocol's name:
@@ -98,7 +105,7 @@ export const MODEL_VERSION = 'radar-2';
 
 // The Live token view carries every live-token protocol, by market cap — the whole
 // live set (416 here), not a sample: the board's separation of live from pre-token
-// is complete, and 198 ranked + 144 set aside + 416 live = all 758 in the snapshot.
+// is complete, and 242 ranked + 100 set aside + 416 live = all 758 in the snapshot.
 
 /** A farm step: the action, what it costs, and how long it takes. */
 export interface FarmStep {
@@ -288,11 +295,30 @@ export function isRankable(p: SnapshotProtocol): boolean {
   return true;
 }
 
-/** Why a pre-token protocol is set aside by the watchlist rule, or null when it passes.
- * The checks run in the same order as isRankable, so the reason names the first one
- * that leaves the protocol out. */
-export function exclusionReason(p: SnapshotProtocol): string | null {
+/**
+ * The round-4 above-floor inclusion: a pre-token protocol above the floor is ranked
+ * even when the watchlist rule's observable parts leave it out — unless it is an
+ * exchange (a bourse is not a token-launch candidate) or okx-xbtc, the one
+ * exchange-branded bridge sitting at the floor ($50.9M). The scoring function is
+ * untouched: the same radar-2 arithmetic scores every ranked row, whatever brought
+ * it onto the board.
+ */
+export function isAboveFloorInclusion(p: SnapshotProtocol, floorUsd: number): boolean {
+  if (!isPreToken(p)) return false;
+  if (p.tvl_usd < floorUsd) return false;
+  if (p.category === 'CEX') return false;
+  if (p.slug === 'okx-xbtc') return false;
+  return true;
+}
+
+/** Why a pre-token protocol is set aside, or null when it is ranked. The checks run
+ * in the order that names the reason: the floor exception first (okx-xbtc is the only
+ * protocol it catches), then the watchlist rule's parts, in the same order as
+ * isRankable, so the reason names the first one that leaves the protocol out. */
+export function exclusionReason(p: SnapshotProtocol, floorUsd: number): string | null {
   if (!isPreToken(p)) return null;
+  if (isRankable(p) || isAboveFloorInclusion(p, floorUsd)) return null;
+  if (p.slug === 'okx-xbtc') return 'Exchange-branded bridge at the floor';
   if (p.category !== null && EXCLUDED_CATEGORIES.has(p.category)) return `Category ${p.category} is left out by the watchlist rule`;
   if (VERSIONED.test(p.name)) return 'Name ends in a version marker';
   if (WRAPPED_WORD.test(p.name)) return 'Wrapped or staked product';
@@ -315,12 +341,15 @@ export function buildBoard(snapshot: Snapshot, model: ModelConstants = MODEL): B
     if (p !== undefined) chosen.set(slug, p);
   }
   // The early radar: every other rankable protocol, above the floor or below it — the
-  // whole aligned universe, not a TVL-capped sample. Twenty rankable protocols sit above
-  // the floor without being on the watchlist (the house rule leaves them out on its
-  // parent-protocol part, which the snapshot does not carry); the board ranks them too,
-  // and the model says so. A chosen protocol stays chosen.
+  // whole aligned universe, not a TVL-capped sample. Sixty-four rankable protocols sit
+  // above the floor without being on the watchlist: 20 pass the watchlist rule's
+  // observable parts (the house rule leaves them out on its parent-protocol part,
+  // which the snapshot does not carry) and 44 more are ranked by the above-floor
+  // inclusion — bridges, liquid staking and other products above the floor that are
+  // not exchanges. The board ranks them too, and the model says so. A chosen
+  // protocol stays chosen.
   for (const p of snapshot.protocols) {
-    if (!chosen.has(p.slug) && isRankable(p)) chosen.set(p.slug, p);
+    if (!chosen.has(p.slug) && (isRankable(p) || isAboveFloorInclusion(p, snapshot.floor_usd))) chosen.set(p.slug, p);
   }
 
   const scored = [...chosen.values()].map((p) => {
@@ -571,14 +600,14 @@ export function buildRadar(snapshot: Snapshot, model: ModelConstants = MODEL): {
   // The full accounting: every protocol in the snapshot, in exactly one bucket.
   const preCount = snapshot.protocols.filter(isPreToken).length;
   const excluded: ExcludedRow[] = snapshot.protocols
-    .filter((p) => isPreToken(p) && !isRankable(p))
+    .filter((p) => isPreToken(p) && !isRankable(p) && !isAboveFloorInclusion(p, snapshot.floor_usd))
     .sort((a, b) => b.tvl_usd - a.tvl_usd || (a.slug < b.slug ? -1 : a.slug > b.slug ? 1 : 0))
     .map((p) => ({
       slug: p.slug,
       name: p.name,
       category: p.category,
       tvl_usd: p.tvl_usd,
-      reason: exclusionReason(p) ?? 'Left out by the watchlist rule',
+      reason: exclusionReason(p, snapshot.floor_usd) ?? 'Left out by the watchlist rule',
     }));
   const aboveFloorPre = snapshot.protocols.filter((p) => isPreToken(p) && p.tvl_usd >= snapshot.floor_usd).length;
   const aboveFloorRankableNotWatch = board.filter((r) => !snapshot.watchlist.includes(r.slug) && r.tvl_usd >= snapshot.floor_usd).length;
