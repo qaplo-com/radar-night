@@ -152,14 +152,20 @@ tbody tr[data-selected="true"] { background: #1a3a2c; }
 
 .mini { min-height: 26px; padding: 0 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface-2); color: var(--muted); font-size: 12px; margin-left: 6px; white-space: nowrap; }
 .mini[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #06121f; font-weight: 600; }
-.pins { margin: 0 0 var(--step-3); padding: var(--step-3) var(--step-4); display: flex; flex-wrap: wrap; align-items: center; gap: var(--step-2); }
-.pin { display: inline-flex; align-items: center; border: 1px solid var(--border); border-radius: 6px; background: var(--surface-2); overflow: hidden; }
-.pin button { border: 0; background: none; color: var(--ink); padding: 4px 8px; font-size: 12px; }
-.pin-x { color: var(--muted); }
+.integrity { margin-top: var(--step-4); padding: var(--step-3) var(--step-4); border: 1px solid var(--accent); border-radius: var(--radius-panel); background: rgba(52, 211, 153, 0.07); font-size: 13px; line-height: 1.6; }
+.integrity b { color: var(--accent); }
+.rank-range { display: block; color: var(--muted); font-size: 11px; font-weight: 400; }
+.status.farm { color: #34d399; border-color: #34d399; }
+.status.wait { color: #f5b544; border-color: #f5b544; }
+.status.skip { color: #f87171; border-color: #f87171; }
+.scatter { margin-top: var(--step-4); padding-top: var(--step-4); border-top: 1px solid var(--border); display: grid; gap: var(--step-2); }
+.scatter canvas { width: 100%; height: auto; border: 1px solid var(--border); border-radius: var(--radius-panel); }
+.quarantine { margin: 0 0 var(--step-4); padding: var(--step-4) var(--step-5); }
 .compare { margin: 0 0 var(--step-4); padding: var(--step-4) var(--step-5); }
 .compare-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--step-2); }
 .compare th button { border: 0; background: none; color: var(--ink); font: inherit; text-align: left; padding: 0; }
 .compare th button:hover { color: var(--accent); }
+.compare table { table-layout: fixed; width: 100%; }
 .sandbox { margin-top: var(--step-4); padding-top: var(--step-4); border-top: 1px solid var(--border); display: grid; gap: var(--step-2); }
 .sandbox-fields { display: flex; flex-wrap: wrap; gap: var(--step-3); }
 .sandbox-fields label { display: grid; gap: var(--step-1); color: var(--muted); font-size: 12px; }

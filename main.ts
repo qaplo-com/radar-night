@@ -1,10 +1,11 @@
 // Token Radar — the entrypoint make.fun's grader runs (Node 22, standard
 // library only). It reads the sealed snapshot from /input/snapshot.json
 // (or --input <file|dir>), scores every rankable pre-token protocol with
-// the radar-2 model in lib/model.ts, writes the ranked board to
-// /output/board.json, writes the dashboard's data beside it as data.js,
-// copies dashboard/ and screenshots/ to /output, and writes
-// /output/dossier.json with the vendored make.fun library
+// the radar-3 model in lib/model.ts (a Huber size curve fitted to the
+// snapshot's live-token record, times a calibrated launch-odds prior),
+// writes the ranked board to /output/board.json, writes the dashboard's
+// data beside it as data.js, copies dashboard/ and screenshots/ to /output,
+// and writes /output/dossier.json with the vendored make.fun library
 // (vendor/makefun-board.ts, the kit's copy, unchanged).
 //
 // The dashboard is a static page, no framework and no network:
@@ -50,7 +51,7 @@ if (!existsSync(inputFile)) {
 const out = arg('output', process.env.MAKEFUN_OUTPUT_DIR ?? '/output');
 
 const snapshot = parseSnapshot(readFileSync(inputFile, 'utf8'));
-const { board, radar } = buildRadar(snapshot);
+const { board, radar, curve, odds } = buildRadar(snapshot);
 const issue = boardIssue(board, snapshot);
 if (issue !== null) {
   process.stderr.write(`token radar: the model wrote a board the gate refuses: ${issue}\n`);
@@ -94,5 +95,7 @@ writeFileSync(join(out, 'dossier.json'), buildDossier(out, { text_max_bytes: TEX
 
 process.stdout.write(
   `token radar: ${snapshot.protocols.length} protocols, ${snapshot.watchlist.length} on the watchlist, ${board.length} rows scored (${radar.early_size} early, ${radar.live_size} live set aside)\n` +
+    `token radar: radar-3 size curve log(mcap) = ${curve.a.toFixed(4)} + ${curve.b.toFixed(4)} * log(TVL), R2 ${curve.r2.toFixed(3)}, n ${curve.n}; odds mean ${odds.mean_odds_pre_token.toFixed(3)} over pre-token\n` +
+    `token radar: held-out miss ${radar.validation.size_curve.split1_miss.toFixed(2)}x / ${radar.validation.size_curve.split2_miss.toFixed(2)}x (starter ${radar.validation.size_curve.starter_split1_miss.toFixed(2)}x / ${radar.validation.size_curve.starter_split2_miss.toFixed(2)}x); verdicts FARM ${radar.verdict_counts.FARM} WAIT ${radar.verdict_counts.WAIT} SKIP ${radar.verdict_counts.SKIP}\n` +
     `token radar: wrote ${join(out, 'board.json')}, ${join(out, 'data.js')}, ${join(out, 'dashboard')} (${dashFiles.length} files), ${join(out, 'screenshots')} (${shots.length} images) and ${join(out, 'dossier.json')}\n`,
 );

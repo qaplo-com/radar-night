@@ -21,14 +21,21 @@ Built for make.fun's "Build the best token launch radar" bounty
 - **198 rows**: all 40 watchlist protocols (TVL ≥ $50M, no token on
   record) plus all 158 other rankable pre-token protocols — the whole
   rankable universe, not a sample.
-- **Model radar-2** (`docs/METHOD.md`): implied value from the snapshot's
-  own figures only — TVL × 0.25, seven-day growth clamped to −80…+150%,
-  maturity that rises to 1.0 at three years with no token and eases back
-  to 0.85 by seven, and chain breadth up to +15%. No name is special-cased.
-- **Farm plans**: six steps per protocol, specific to its category
-  (supply, liquidity, stake, margin, mint, …), each with a cost and a
-  time, plus the category's named risk.
-- **Live token view**: the 24 largest protocols that already trade, shown
+- **Model radar-3** (`docs/METHOD.md`): implied value is an expected
+  value — a Huber size curve fitted to the snapshot's 128 live-token
+  protocols (log market cap on log TVL, R² 0.19, held-out miss 3.38x /
+  3.14x vs the starter's 6.37x / 5.26x) times a calibrated launch-odds
+  prior (falls with age, rises with growth, mean 0.55). No name is
+  special-cased. Rank ranges come from 200 bootstrap refits.
+- **Farm plans and verdicts**: six steps per protocol, specific to its
+  category (supply, liquidity, stake, margin, mint, …), each with a cost
+  and a time, plus the category's named risk — and a verdict (FARM /
+  WAIT / SKIP) from net economics: 43 FARM, 120 WAIT, 35 SKIP.
+- **Quarantine**: the six giants (Bybit, Bitfinex, Robinhood, WBTC,
+  Binance staked ETH, Coinbase Bridge) are named and priced, never
+  ranked — they are exchanges, bridges and staked forms of tokens that
+  already trade.
+- **Live token view**: all 416 protocols that already trade, shown
   with their market caps, set aside from the ranking.
 
 ## Run it
@@ -53,11 +60,13 @@ mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
 - `main.ts` — the hand-in program: reads the snapshot, writes
   `board.json` and `data.js`, copies `dashboard/` and `screenshots/`,
   writes `dossier.json` with the kit's `buildDossier`.
-- `lib/model.ts` — model radar-2: scoring, ranking, farm plans, live set.
+- `lib/model.ts` — model radar-3: fitted size curve, launch-odds prior,
+  ranking, bootstrap rank ranges, farm plans and verdicts, live set,
+  quarantine, held-out validation.
 - `dashboard/` — the static page: `index.html`, `app.css` ("Radar Night"
   dark theme), `app.js`. No network, no framework.
 - `screenshots/` — 3 real renders of the dashboard: the board, a detail
-  view, a filtered view.
+  view with the size-curve scatter, and the compare view.
 - `docs/METHOD.md` — the model, the farm plans, and the stated limit
   (the snapshot carries no parent-protocol field).
 - `docs/DESIGN.md` — the design thinking behind the page.
