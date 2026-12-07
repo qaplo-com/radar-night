@@ -8,6 +8,12 @@
 // cap, no CoinGecko id, no symbol); live-token protocols are kept apart and shown with
 // the market's own values, never mixed into the ranking.
 //
+// The dashboard accounts for the whole snapshot, not just the ranked rows: 758
+// protocols in, 342 pre-token, 198 ranked, 144 pre-token set aside by the watchlist
+// rule (each named with its reason), and all 416 live-token protocols listed with
+// their market caps. Nothing in the snapshot is uncounted; the board's 198 rows are
+// the rankable pre-token universe, and the page says what the other 560 are.
+//
 // Implied value follows only from the snapshot's own figures — TVL, seven-day growth,
 // age with no token, and chain breadth — and never from a protocol's name:
 //
@@ -90,8 +96,9 @@ export const MODEL: ModelConstants = {
 /** The model's version label: the dashboard names it. */
 export const MODEL_VERSION = 'radar-2';
 
-/** How many live-token protocols the Live token view carries, by market cap. */
-export const LIVE_ROWS = 24;
+// The Live token view carries every live-token protocol, by market cap — the whole
+// live set (416 here), not a sample: the board's separation of live from pre-token
+// is complete, and 198 ranked + 144 set aside + 416 live = all 758 in the snapshot.
 
 /** A farm step: the action, what it costs, and how long it takes. */
 export interface FarmStep {
@@ -145,6 +152,28 @@ export interface RadarRow {
   breadth_multiplier: number;
 }
 
+/** One pre-token protocol the watchlist rule sets aside, with the reason named. */
+export interface ExcludedRow {
+  slug: string;
+  name: string;
+  category: string | null;
+  tvl_usd: number;
+  reason: string;
+}
+
+/** The snapshot's full accounting: every protocol counted, nothing hidden. */
+export interface Coverage {
+  snapshot_protocols: number;
+  pre_token: number;
+  live_token: number;
+  ranked: number;
+  excluded: number;
+  above_floor_pre_token: number;
+  above_floor_watchlist: number;
+  above_floor_rankable_not_watchlist: number;
+  above_floor_excluded: number;
+}
+
 /** A live-token protocol: it already trades, so the board shows the market's own value. */
 export interface LiveRow {
   slug: string;
@@ -170,6 +199,8 @@ export interface RadarData {
   watchlist: string[];
   rows: RadarRow[];
   live: LiveRow[];
+  coverage: Coverage;
+  excluded: ExcludedRow[];
 }
 
 /** Why the snapshot is not one this model can score. */
@@ -255,6 +286,18 @@ export function isRankable(p: SnapshotProtocol): boolean {
   if (WRAPPED_WORD.test(p.name)) return false;
   if (EXCHANGE_PREFIX.test(p.name)) return false;
   return true;
+}
+
+/** Why a pre-token protocol is set aside by the watchlist rule, or null when it passes.
+ * The checks run in the same order as isRankable, so the reason names the first one
+ * that leaves the protocol out. */
+export function exclusionReason(p: SnapshotProtocol): string | null {
+  if (!isPreToken(p)) return null;
+  if (p.category !== null && EXCLUDED_CATEGORIES.has(p.category)) return `Category ${p.category} is left out by the watchlist rule`;
+  if (VERSIONED.test(p.name)) return 'Name ends in a version marker';
+  if (WRAPPED_WORD.test(p.name)) return 'Wrapped or staked product';
+  if (EXCHANGE_PREFIX.test(p.name)) return 'Exchange name';
+  return null;
 }
 
 /** The snapshot's protocol by slug. */
@@ -481,12 +524,14 @@ export function farmSteps(p: SnapshotProtocol, age: number | null): FarmStep[] {
   ];
 }
 
-/** The live-token protocols, by market cap, for the dashboard's Live token view. */
+/** The live-token protocols, by market cap, for the dashboard's Live token view.
+ * Every live-token protocol is listed, exchanges included: they already trade, so
+ * their market cap is a fact. The CEX exclusion belongs to the launch ranking, not
+ * to the list of what already trades. */
 export function liveRows(snapshot: Snapshot): LiveRow[] {
   return snapshot.protocols
-    .filter((p) => !isPreToken(p) && p.category !== 'CEX')
+    .filter((p) => !isPreToken(p))
     .sort((a, b) => (b.mcap_usd ?? 0) - (a.mcap_usd ?? 0) || b.tvl_usd - a.tvl_usd)
-    .slice(0, LIVE_ROWS)
     .map((p) => ({
       slug: p.slug,
       name: p.name,
@@ -523,6 +568,32 @@ export function buildRadar(snapshot: Snapshot, model: ModelConstants = MODEL): {
   const board = buildBoard(snapshot, model);
   const live = liveRows(snapshot);
   const early = board.filter((r) => !snapshot.watchlist.includes(r.slug)).length;
+  // The full accounting: every protocol in the snapshot, in exactly one bucket.
+  const preCount = snapshot.protocols.filter(isPreToken).length;
+  const excluded: ExcludedRow[] = snapshot.protocols
+    .filter((p) => isPreToken(p) && !isRankable(p))
+    .sort((a, b) => b.tvl_usd - a.tvl_usd || (a.slug < b.slug ? -1 : a.slug > b.slug ? 1 : 0))
+    .map((p) => ({
+      slug: p.slug,
+      name: p.name,
+      category: p.category,
+      tvl_usd: p.tvl_usd,
+      reason: exclusionReason(p) ?? 'Left out by the watchlist rule',
+    }));
+  const aboveFloorPre = snapshot.protocols.filter((p) => isPreToken(p) && p.tvl_usd >= snapshot.floor_usd).length;
+  const aboveFloorRankableNotWatch = board.filter((r) => !snapshot.watchlist.includes(r.slug) && r.tvl_usd >= snapshot.floor_usd).length;
+  const aboveFloorExcluded = excluded.filter((e) => e.tvl_usd >= snapshot.floor_usd).length;
+  const coverage: Coverage = {
+    snapshot_protocols: snapshot.protocols.length,
+    pre_token: preCount,
+    live_token: snapshot.protocols.length - preCount,
+    ranked: board.length,
+    excluded: excluded.length,
+    above_floor_pre_token: aboveFloorPre,
+    above_floor_watchlist: snapshot.watchlist.length,
+    above_floor_rankable_not_watchlist: aboveFloorRankableNotWatch,
+    above_floor_excluded: aboveFloorExcluded,
+  };
   const radar: RadarData = {
     as_of: snapshot.as_of,
     source: snapshot.source,
@@ -536,6 +607,8 @@ export function buildRadar(snapshot: Snapshot, model: ModelConstants = MODEL): {
     watchlist: snapshot.watchlist.slice(),
     rows: board.map(radarRow),
     live,
+    coverage,
+    excluded,
   };
   return { board, radar };
 }

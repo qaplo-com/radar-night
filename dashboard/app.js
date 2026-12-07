@@ -174,6 +174,7 @@
     if (params.get('p')) state.selected = params.get('p');
     if (params.get('category')) state.category = params.get('category');
     if (params.get('w') === '1') state.watchOnly = true;
+    if (params.get('t') === 'live' || params.get('t') === 'excluded') state.tab = params.get('t');
   }
   function writeHash() {
     var params = new URLSearchParams();
@@ -181,6 +182,7 @@
     if (state.category !== 'all') params.set('category', state.category);
     if (state.selected) params.set('p', state.selected);
     if (state.watchOnly) params.set('w', '1');
+    if (state.tab !== 'pre-token') params.set('t', state.tab);
     var next = params.toString();
     if (next) window.history.replaceState(null, '', '#' + next);
     else window.history.replaceState(null, '', window.location.pathname + window.location.search);
@@ -223,16 +225,19 @@
   }
 
   function lede() {
+    var c = DATA.coverage;
     return el('section', { class: 'lede' },
       el('div', null,
-        el('h1', { text: DATA.watchlist_size + ' watchlist protocols, ranked by implied value' }),
-        el('p', { text: 'The watchlist is the floor: every protocol with at least $' + Math.round(DATA.floor_usd / 1e6) + 'M of TVL and no token on record. The early radar adds ' + DATA.early_size + ' pre-token protocols the watchlist leaves out — the whole rankable universe, not a sample. Implied value is a model, not a promise.' })
+        el('h1', { text: c.snapshot_protocols + ' protocols in the snapshot, ' + DATA.board_size + ' ranked by implied value' }),
+        el('p', { text: 'The watchlist is the floor: ' + DATA.watchlist_size + ' protocols with at least $' + Math.round(DATA.floor_usd / 1e6) + 'M of TVL and no token on record, all covered. The early radar adds ' + DATA.early_size + ' pre-token protocols the watchlist leaves out. ' + c.excluded + ' more pre-token protocols are set aside by the watchlist rule — exchanges, bridges, liquid staking, versioned and wrapped products — each named with its reason on the Set aside tab. ' + c.live_token + ' protocols already trade and are listed separately with their market caps. Implied value is a model, not a promise.' })
       ),
       el('div', { class: 'facts' },
+        el('div', { class: 'fact' }, el('span', { text: 'Protocols in snapshot' }), el('b', { text: String(c.snapshot_protocols) })),
+        el('div', { class: 'fact' }, el('span', { text: 'Pre-token, no token on record' }), el('b', { text: String(c.pre_token) })),
         el('div', { class: 'fact' }, el('span', { text: 'Watchlist covered' }), el('b', { text: DATA.watchlist_size + ' / ' + DATA.watchlist_size })),
         el('div', { class: 'fact' }, el('span', { text: 'Pre-token rows scored' }), el('b', { text: String(DATA.board_size) })),
-        el('div', { class: 'fact' }, el('span', { text: 'Early rows off the watchlist' }), el('b', { text: String(DATA.early_size) })),
-        el('div', { class: 'fact' }, el('span', { text: 'Live-token protocols set aside' }), el('b', { text: String(DATA.live_size) }))
+        el('div', { class: 'fact' }, el('span', { text: 'Set aside by the watchlist rule' }), el('b', { text: String(c.excluded) })),
+        el('div', { class: 'fact' }, el('span', { text: 'Live-token protocols, listed separately' }), el('b', { text: String(c.live_token) }))
       )
     );
   }
@@ -264,14 +269,15 @@
     select.addEventListener('change', function () { state.category = select.value; writeHash(); render(); });
     var watchBox = el('input', { type: 'checkbox', id: 'watchonly', checked: state.watchOnly ? 'checked' : null });
     watchBox.addEventListener('change', function () { state.watchOnly = watchBox.checked; writeHash(); render(); });
-    var pre = el('button', { type: 'button', 'aria-pressed': state.tab === 'pre-token' ? 'true' : 'false', text: 'Pre-token', onclick: function () { state.tab = 'pre-token'; render(); } });
-    var live = el('button', { type: 'button', 'aria-pressed': state.tab === 'live' ? 'true' : 'false', text: 'Live token', onclick: function () { state.tab = 'live'; render(); } });
+    var pre = el('button', { type: 'button', 'aria-pressed': state.tab === 'pre-token' ? 'true' : 'false', text: 'Pre-token', onclick: function () { state.tab = 'pre-token'; writeHash(); render(); } });
+    var live = el('button', { type: 'button', 'aria-pressed': state.tab === 'live' ? 'true' : 'false', text: 'Live token', onclick: function () { state.tab = 'live'; writeHash(); render(); } });
+    var setaside = el('button', { type: 'button', 'aria-pressed': state.tab === 'excluded' ? 'true' : 'false', text: 'Set aside (' + DATA.excluded.length + ')', onclick: function () { state.tab = 'excluded'; writeHash(); render(); } });
     return el('div', { class: 'controls' },
       el('div', { class: 'field' }, el('label', { for: 'q', text: 'Search' }), search),
       el('div', { class: 'field' }, el('label', { for: 'category', text: 'Category' }), select),
       el('label', { class: 'check', for: 'watchonly' }, watchBox, 'Watchlist only'),
-      el('div', { class: 'field' }, el('span', { class: 'sub', text: 'Token status' }), el('div', { class: 'tabs' }, pre, live)),
-      el('span', { class: 'count', text: state.tab === 'pre-token' ? rows().length + ' rows shown' : DATA.live.length + ' live-token protocols' })
+      el('div', { class: 'field' }, el('span', { class: 'sub', text: 'Token status' }), el('div', { class: 'tabs' }, pre, live, setaside)),
+      el('span', { class: 'count', text: state.tab === 'pre-token' ? rows().length + ' rows shown' : state.tab === 'live' ? DATA.live.length + ' live-token protocols' : excludedRows().length + ' set aside by the watchlist rule' })
     );
   }
 
@@ -354,11 +360,62 @@
     return el('div', { class: 'panel' },
       el('div', { class: 'table-wrap' },
         el('table', null,
-          el('caption', { class: 'sub', text: 'Token live: these protocols already trade, so their market cap is a fact, not a model. They are set aside from the pre-token ranking.' }),
+          el('caption', { class: 'sub', text: 'Token live: all ' + DATA.live.length + ' protocols that already trade, by market cap — the whole live set, not a sample. Their market cap is a fact, not a model. They are set aside from the pre-token ranking.' }),
           el('thead', null, el('tr', null, el('th', { scope: 'col', text: 'Status' }), el('th', { scope: 'col', text: 'Protocol' }), el('th', { scope: 'col', text: 'TVL' }), el('th', { scope: 'col', text: '7d' }), el('th', { scope: 'col', text: 'Market cap' }), el('th', { scope: 'col', text: 'Token' }))),
           tbody
         )
       )
+    );
+  }
+
+  function excludedRows() {
+    var q = state.q.trim().toLowerCase();
+    return (DATA.excluded || []).filter(function (r) {
+      if (state.category !== 'all' && (r.category || 'Other') !== state.category) return false;
+      if (!q) return true;
+      var hay = [r.name, r.slug, r.category, r.reason].join(' ').toLowerCase();
+      return hay.indexOf(q) >= 0;
+    });
+  }
+
+  function excludedTable() {
+    var list = excludedRows();
+    if (list.length === 0) {
+      return el('div', { class: 'panel' }, el('div', { class: 'empty' },
+        el('h2', { text: 'No protocol matches that filter' }),
+        el('p', { text: 'Clear the search or pick another category to see the set-aside list again.' }),
+        el('button', { class: 'button primary', type: 'button', text: 'Clear filters', onclick: function () { state.q = ''; state.category = 'all'; state.watchOnly = false; writeHash(); render(); } })
+      ));
+    }
+    var tbody = el('tbody');
+    list.forEach(function (r) {
+      tbody.appendChild(el('tr', null,
+        el('td', { class: 'num', text: '—' }),
+        el('td', null, el('div', { class: 'name' }, el('b', { text: r.name }), el('span', { class: 'sub', text: (r.category || 'Other') }))),
+        el('td', { class: 'num', text: fmtUsd(r.tvl_usd) }),
+        el('td', null, el('span', { class: 'sub', text: r.reason }))
+      ));
+    });
+    return el('div', { class: 'panel' },
+      el('div', { class: 'table-wrap' },
+        el('table', null,
+          el('caption', { class: 'sub', text: 'Pre-token protocols the watchlist rule sets aside, strongest TVL first. Each carries the reason it is left out — none is hidden, none is ranked as a launch.' }),
+          el('thead', null, el('tr', null, el('th', { scope: 'col', text: 'Status' }), el('th', { scope: 'col', text: 'Protocol' }), el('th', { scope: 'col', text: 'TVL' }), el('th', { scope: 'col', text: 'Why it is set aside' }))),
+          tbody
+        )
+      )
+    );
+  }
+
+  function coveragePanel() {
+    var c = DATA.coverage;
+    var byReason = {};
+    (DATA.excluded || []).forEach(function (r) { byReason[r.reason] = (byReason[r.reason] || 0) + 1; });
+    var reasonText = Object.keys(byReason).sort(function (a, b) { return byReason[b] - byReason[a]; }).map(function (k) { return byReason[k] + ' ' + k.replace(' is left out by the watchlist rule', '').toLowerCase(); }).join(', ');
+    return el('section', { class: 'panel model' },
+      el('h2', { text: 'Coverage: every protocol in the snapshot, counted' }),
+      el('p', { class: 'sub', text: c.snapshot_protocols + ' protocols in the snapshot. ' + c.pre_token + ' record no token: ' + DATA.board_size + ' are ranked (the ' + DATA.watchlist_size + ' on the watchlist plus ' + DATA.early_size + ' early), and ' + c.excluded + ' are set aside by the watchlist rule (' + reasonText + '). The other ' + c.live_token + ' already trade and are listed on the Live token tab with their market caps.' }),
+      el('p', { class: 'sub', text: 'Above the $' + Math.round(DATA.floor_usd / 1e6) + 'M floor, ' + c.above_floor_pre_token + ' protocols record no token: ' + c.above_floor_watchlist + ' are on the watchlist, ' + c.above_floor_rankable_not_watchlist + ' more are rankable but left out by the parent-protocol part of the rule — the snapshot carries no parent-protocol field, so the board ranks them in the early radar and says so — and ' + c.above_floor_excluded + ' are exchanges, bridges and staked products the rule excludes.' })
     );
   }
 
@@ -370,7 +427,8 @@
       el('div', { class: 'formula' },
         'implied = round( tvl_usd x ' + m.base_multiple + ' x (1 + clamp(change_7d, ' + m.growth_floor + ', ' + m.growth_cap + ') / 100 x ' + m.growth_weight + ') x maturity(age) x (1 + 0.03 x min(chains - 1, 5)) )'
       ),
-      el('p', { class: 'sub', text: 'Maturity rises from 0.6 at listing to 1.0 at three years with no token, then eases back to 0.85 by seven years: a long run with no token adds pent-up launch value, but a very long one also shows the launch may never come. Age is the time since the protocol was first listed; an unlisted age uses ' + m.unknown_age_days + ' days. Chain breadth adds up to 15% for protocols live on more chains. One limit: the snapshot carries no parent-protocol field, so the early rows use the watchlist rule\'s observable parts only.' })
+      el('p', { class: 'sub', text: 'Maturity rises from 0.6 at listing to 1.0 at three years with no token, then eases back to 0.85 by seven years: a long run with no token adds pent-up launch value, but a very long one also shows the launch may never come. Age is the time since the protocol was first listed; an unlisted age uses ' + m.unknown_age_days + ' days. Chain breadth adds up to 15% for protocols live on more chains. One limit: the snapshot carries no parent-protocol field, so the early rows use the watchlist rule\'s observable parts only.' }),
+      el('p', { class: 'sub', text: 'Coverage: the board ranks all ' + DATA.board_size + ' rankable pre-token protocols. ' + DATA.coverage.excluded + ' more pre-token protocols are set aside by the watchlist rule and named on the Set aside tab; ' + DATA.coverage.live_token + ' live-token protocols are listed separately.' })
     );
   }
 
@@ -401,10 +459,17 @@
       ),
       el('button', { class: 'close', type: 'button', 'aria-label': 'Close details', text: 'Close', onclick: function () { dialog.close(); } })
     ));
+    dialog.appendChild(el('div', { class: 'headline' },
+      el('div', null,
+        el('span', { class: 'sub', text: 'Implied value — the model’s number for this protocol' }),
+        el('div', { class: 'headline-value num', text: fmtUsd(row.implied_value_usd) })
+      ),
+      el('span', { class: 'sub', text: 'Model ' + DATA.model_version + ': an estimate, not a price' })
+    ));
     dialog.appendChild(el('section', { class: 'detail-section' },
-      el('h3', { text: 'Implied value' }),
+      el('h3', { text: 'Model inputs' }),
       el('div', { class: 'equation' },
-        el('div', null, el('span', { text: 'TVL' }), el('b', { class: 'num', text: fmtUsd(row.tvl_usd) })),
+        el('div', null, el('span', { text: 'TVL (model input, not the value)' }), el('b', { class: 'num', text: fmtUsd(row.tvl_usd) })),
         el('div', null, el('span', { text: 'Seven-day growth' }), el('b', { class: 'num', text: fmtPct(row.change_7d) })),
         el('div', null, el('span', { text: 'Age with no token' }), el('b', { class: 'num', text: fmtAge(row.age_days) })),
         el('div', null, el('span', { text: 'Chains' }), el('b', { class: 'num', text: String((row.chains || []).length) })),
@@ -439,8 +504,8 @@
     shell.appendChild(lede());
     if (state.tab === 'pre-token') shell.appendChild(topTen());
     shell.appendChild(controls());
-    shell.appendChild(state.tab === 'pre-token' ? boardTable() : liveTable());
-    if (state.tab === 'pre-token') shell.appendChild(modelPanel());
+    shell.appendChild(state.tab === 'pre-token' ? boardTable() : state.tab === 'live' ? liveTable() : excludedTable());
+    if (state.tab === 'pre-token') { shell.appendChild(coveragePanel()); shell.appendChild(modelPanel()); }
     app.appendChild(shell);
     app.setAttribute('aria-busy', 'false');
     if (!dialog.isConnected) app.appendChild(dialog);

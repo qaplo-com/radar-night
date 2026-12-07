@@ -135,6 +135,11 @@ tbody tr[data-selected="true"] { background: #1a3a2c; }
 .detail h2 { margin-top: var(--step-1); }
 .detail .sub { margin-top: var(--step-1); }
 .detail-section { margin-top: var(--step-5); padding-top: var(--step-4); border-top: 1px solid var(--border); }
+/* The drawer's headline: the implied value is the number, large and first;
+   the TVL below it is labelled a model input, never mistaken for the value. */
+.headline { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--step-4); margin-top: var(--step-5); padding: var(--step-4) var(--step-5); border: 1px solid var(--border); border-radius: var(--radius-panel); background: var(--surface-2); }
+.headline-value { font-size: 30px; line-height: 1.1; font-weight: 650; color: var(--accent); margin-top: var(--step-1); }
+.headline .sub { display: block; max-width: 220px; text-align: right; }
 .detail-section h3 { margin-bottom: var(--step-2); }
 .equation { display: grid; gap: var(--step-2); font-family: var(--font-num); font-size: 13px; }
 .equation div { display: flex; justify-content: space-between; gap: var(--step-3); }
